@@ -6,9 +6,11 @@ import com.example.onboardingtool.model.ContentType;
 import com.example.onboardingtool.model.CompletionRecord;
 import com.example.onboardingtool.model.OnboardingCase;
 import com.example.onboardingtool.model.Status;
-import jakarta.annotation.PostConstruct;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
+import jakarta.enterprise.event.Observes;
+import io.quarkus.runtime.StartupEvent;
+import org.jboss.logging.Logger;
 
 import java.time.Instant;
 import java.util.Set;
@@ -16,12 +18,15 @@ import java.util.Set;
 @ApplicationScoped
 public class DataLoader {
 
-    @PostConstruct
+    private static final Logger LOG = Logger.getLogger(DataLoader.class);
+
     @Transactional
-    public void load() {
+    public void load(@Observes StartupEvent ev) {
+        LOG.info("DataLoader started");
         boolean createdCases = false;
         if (OnboardingCase.count() == 0) {
             createdCases = true;
+            LOG.info("Creating onboarding cases and sample content");
             // Create onboarding cases
             OnboardingCase mia = new OnboardingCase();
             mia.firstName = "Mia";
@@ -31,6 +36,7 @@ public class DataLoader {
             mia.buddy = "Luca Beispiel";
             mia.status = Status.IN_PROGRESS;
             mia.persist();
+            LOG.info("Created OnboardingCase for Mia (pending user link)");
 
             OnboardingCase max = new OnboardingCase();
             max.firstName = "Max";
@@ -40,6 +46,7 @@ public class DataLoader {
             max.buddy = "Anna Beispiel";
             max.status = Status.PREPARED;
             max.persist();
+            LOG.info("Created OnboardingCase for Max");
 
             // Create content items
             ContentItem c1 = new ContentItem();
@@ -106,7 +113,9 @@ public class DataLoader {
 
         // Create admin user if not exists (idempotent)
         try {
+            LOG.info("Checking/creating admin user");
             if (com.example.onboardingtool.model.UserAccount.count("username", "admin") == 0) {
+                LOG.info("Creating admin user");
                 com.example.onboardingtool.model.UserAccount ua = new com.example.onboardingtool.model.UserAccount();
                 ua.username = "admin";
                 ua.firstName = "Admin";
@@ -116,17 +125,23 @@ public class DataLoader {
                 // hash password using bcrypt (at.favre.lib)
                 ua.passwordHash = at.favre.lib.crypto.bcrypt.BCrypt.withDefaults().hashToString(12, "admin123".toCharArray());
                 ua.persist();
+                LOG.info("Admin user created");
+            } else {
+                LOG.info("Admin user already exists");
             }
         } catch (Exception e) {
-            System.err.println("Failed to create admin user: " + e.getMessage());
+            LOG.error("Failed to create admin user: " + e.getMessage(), e);
         }
 
         // Ensure Mia user exists and link to Mia onboarding case (idempotent)
         try {
+            LOG.info("Ensuring Mia user and link to onboarding case");
             com.example.onboardingtool.model.OnboardingCase miaCase = OnboardingCase.find("firstName", "Mia").firstResult();
             if (miaCase != null) {
+                LOG.info("Found Mia onboarding case id=" + miaCase.id);
                 com.example.onboardingtool.model.UserAccount miaUser = com.example.onboardingtool.model.UserAccount.find("username", "mia").firstResult();
                 if (miaUser == null) {
+                    LOG.info("Creating Mia user");
                     miaUser = new com.example.onboardingtool.model.UserAccount();
                     miaUser.username = "mia";
                     miaUser.firstName = "Mia";
@@ -135,15 +150,25 @@ public class DataLoader {
                     miaUser.active = true;
                     miaUser.passwordHash = at.favre.lib.crypto.bcrypt.BCrypt.withDefaults().hashToString(12, "test123".toCharArray());
                     miaUser.persist();
+                    LOG.info("Mia user created");
+                } else {
+                    LOG.info("Mia user already exists id=" + miaUser.id);
                 }
                 if (miaCase.user == null) {
                     miaCase.user = miaUser;
                     miaCase.persist();
+                    LOG.info("Linked Mia user to Mia onboarding case");
+                } else {
+                    LOG.info("Mia onboarding case already linked to user id=" + (miaCase.user == null ? "null" : miaCase.user.id));
                 }
+            } else {
+                LOG.warn("Mia onboarding case not found; cannot create/link Mia user");
             }
         } catch (Exception e) {
-            System.err.println("Failed to ensure Mia user/link: " + e.getMessage());
+            LOG.error("Failed to ensure Mia user/link: " + e.getMessage(), e);
         }
 
+        LOG.info("DataLoader finished");
     }
 }
+
