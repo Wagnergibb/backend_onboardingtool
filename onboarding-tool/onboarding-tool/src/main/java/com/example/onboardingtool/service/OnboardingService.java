@@ -36,8 +36,14 @@ public class OnboardingService {
     public OnboardingDashboardDTO buildDashboard(OnboardingCase oc) {
         OnboardingDashboardDTO dto = new OnboardingDashboardDTO();
         dto.id = oc.id;
-        dto.firstName = oc.firstName;
-        dto.lastName = oc.lastName;
+        // Prefer the linked UserAccount name when available
+        if (oc.user != null) {
+            dto.firstName = oc.user.firstName;
+            dto.lastName = oc.user.lastName;
+        } else {
+            dto.firstName = oc.firstName;
+            dto.lastName = oc.lastName;
+        }
         dto.function = oc.function;
         dto.roleTags = oc.roleTags;
         dto.buddy = oc.buddy;
