@@ -29,6 +29,12 @@ public class ContentResource {
     @ConfigProperty(name = "onboarding.pdf-storage-path")
     String pdfStoragePath;
 
+    @GET
+    public Response listContent() {
+        List<ContentItemDTO> items = contentService.listContent();
+        return Response.ok(items).build();
+    }
+
     @POST
     public Response createContent(CreateContentRequest req) {
         try {

@@ -67,6 +67,14 @@ public class ContentService {
         return true;
     }
 
+    @Transactional
+    public List<ContentItemDTO> listContent() {
+        List<ContentItem> items = ContentItem.list("ORDER BY sortOrder ASC, id ASC");
+        return items.stream()
+                .map(this::toDTO)
+                .toList();
+    }
+
     private ContentItemDTO toDTO(ContentItem c) {
         ContentItemDTO dto = new ContentItemDTO();
         dto.id = c.id;
@@ -75,7 +83,7 @@ public class ContentService {
         dto.category = c.category;
         dto.type = c.type;
         dto.resource = c.resource;
-        dto.roleTags = c.roleTags;
+        dto.roleTags = c.roleTags == null ? new HashSet<>() : new HashSet<>(c.roleTags);
         dto.sortOrder = c.sortOrder;
         dto.active = c.active;
         dto.completed = false;
