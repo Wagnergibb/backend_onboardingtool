@@ -52,8 +52,15 @@ public class OnboardingService {
         List<ContentItem> relevant = findRelevantContent(oc, Optional.empty(), Optional.empty());
         dto.totalRelevant = relevant.size();
 
+        // Nur Erledigungen von Inhalten zählen, die aktuell relevant und aktiv sind.
+        // Sonst steigt der Fortschritt über 100 %, wenn ein erledigter Inhalt deaktiviert wird.
+        Set<Long> relevantIds = relevant.stream().map(c -> c.id).collect(Collectors.toSet());
         List<CompletionRecord> records = CompletionRecord.list("onboardingCase", oc);
-        Set<Long> completedIds = records.stream().filter(r -> r.completed).map(r -> r.contentItem.id).collect(Collectors.toSet());
+        Set<Long> completedIds = records.stream()
+                .filter(r -> r.completed)
+                .map(r -> r.contentItem.id)
+                .filter(relevantIds::contains)
+                .collect(Collectors.toSet());
         dto.completed = (int) completedIds.size();
         dto.progressPercentage = dto.totalRelevant == 0 ? 100.0 : (dto.completed * 100.0 / dto.totalRelevant);
 
