@@ -143,13 +143,20 @@ public class ContentResource {
         if (c.type.name().equals("PDF")) {
             try {
                 java.nio.file.Path storage = java.nio.file.Paths.get(pdfStoragePath).toAbsolutePath().normalize();
-                                java.nio.file.Path file = storage.resolve(c.resource).normalize();
-                                if (!file.startsWith(storage) || !java.nio.file.Files.exists(file)) {
+                java.nio.file.Path file = storage.resolve(c.resource).normalize();
+                InputStream is = null;
+                if (file.startsWith(storage) && java.nio.file.Files.exists(file)) {
+                    // hochgeladene PDFs liegen im Speicherordner
+                    is = java.nio.file.Files.newInputStream(file);
+                } else if (c.resource.startsWith("pdfs/") && !c.resource.contains("..")) {
+                    // Beispiel-PDFs aus dem DataLoader liegen in src/main/resources/pdfs
+                    is = Thread.currentThread().getContextClassLoader().getResourceAsStream(c.resource);
+                }
+                if (is == null) {
                     return Response.status(Response.Status.NOT_FOUND).build();
                 }
-                                InputStream is = java.nio.file.Files.newInputStream(file);
                 Response.ResponseBuilder rb = Response.ok(is, "application/pdf");
-                String fname = file.getFileName().toString();
+                String fname = java.nio.file.Paths.get(c.resource).getFileName().toString();
                 if (download) {
                     rb.header("Content-Disposition", "attachment; filename=\"" + fname + "\"");
                 } else {

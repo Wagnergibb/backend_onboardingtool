@@ -72,3 +72,6 @@ nb-configuration.xml
 
 # IntelliJ
 .idea/
+
+# hochgeladene PDFs (onboarding.pdf-storage-path)
+data/
